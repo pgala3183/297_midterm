@@ -1,0 +1,27 @@
+[project]
+name = "pilot-light"
+version = "0.1.0"
+description = "A minimal always-on agent harness: inbox, timers, memory, permissions and outbox around any coding-agent SDK."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []                      # the harness itself is standard library only
+
+[project.optional-dependencies]
+claude = ["claude-agent-sdk"]          # for brain = "claude-sdk"
+dev = ["pytest"]
+
+[project.scripts]
+pilot-light = "harness.__main__:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["harness*"]
+
+[tool.setuptools.package-data]
+harness = ["channels/web_ui.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,22 @@
+[Unit]
+Description=Pilot Light always-on agent harness
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pilot
+WorkingDirectory=/opt/pilot-light/app
+Environment=PYTHONUNBUFFERED=1
+# Secrets (ANTHROPIC_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, ...) go in this file, mode 600:
+EnvironmentFile=-/opt/pilot-light/env
+ExecStart=/usr/bin/python3 -m harness run --no-console --quiet
+Restart=always
+RestartSec=3
+# Light hardening: the harness only needs its own folder.
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/opt/pilot-light
+
+[Install]
+WantedBy=multi-user.target

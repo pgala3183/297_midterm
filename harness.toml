@@ -1,0 +1,75 @@
+# Pilot Light configuration. Every key is optional; defaults live in harness/config.py.
+
+[agent]
+name = "Pilot"
+# Which agent SDK does the thinking:
+#   scripted    deterministic demo brain, no LLM (runs anywhere, used by tests and the demo)
+#   claude-sdk  Claude Agent SDK for Python   (pip install claude-agent-sdk)
+#   claude-cli  Claude Code CLI, headless      (claude -p)
+#   command     any agent CLI: Gemini CLI, Codex, your own script (see [brain.command])
+brain = "scripted"
+workspace = "workspace"        # the agent's working directory; memory/ lives inside it
+data_dir = "data"              # database, daily history, logs
+idle_session_minutes = 60      # resume the chat session if the last turn was this recent
+max_background = 2             # timer / maintenance runs allowed at the same time
+max_schedules = 10             # recurring schedules the agent may own
+tick_seconds = 0.5
+default_channel = "console"    # where background messages go before anyone has spoken
+
+[brain.claude-sdk]
+model = "claude-opus-5-5"
+max_turns = 40
+
+[brain.claude-cli]
+binary = "claude"
+model = "claude-opus-5-5"
+timeout_seconds = 1800
+
+[brain.command]
+# {prompt} is replaced by the system prompt + the event. On Windows prefer stdin = true.
+argv = ["gemini", "-p", "{prompt}"]
+stdin = false
+timeout_seconds = 900
+
+[permissions]
+# Checked in this order: deny, then rules a person added with "/approve N always",
+# then ask, then allow; if nothing matches, `default` applies.
+# Rule syntax: Tool or Tool(glob). Paths inside the workspace are written ./path.
+default = "ask"
+approval_timeout_seconds = 300
+allow = [
+  "Read", "Glob", "Grep", "LS", "TodoWrite", "Task", "WebSearch",
+  "Write(./*)", "Edit(./*)", "MultiEdit(./*)",
+  "Bash(echo *)", "Bash(pwd)", "Bash(ls*)", "Bash(dir*)", "Bash(date*)",
+  "Bash(python --version)", "Bash(git status*)", "Bash(git log*)", "Bash(git diff*)",
+  "send_message", "set_timer", "list_timers", "cancel_timer", "memory_*",
+]
+ask = [
+  "create_schedule", "WebFetch",
+  "Bash(pip install*)", "Bash(npm install*)", "Bash(git push*)",
+]
+deny = [
+  "Bash(*rm -rf*)", "Bash(*rm -fr*)", "Bash(*del /s*)", "Bash(*format *)", "Bash(*shutdown*)",
+  "Read(*.env*)", "Write(*.env*)", "Edit(*.env*)", "Read(*secret*)",
+]
+
+[memory]
+instructions_cap = 2000
+index_cap = 3000
+
+[schedules]
+dream = "0 3 * * *"            # nightly memory review; "" to turn off
+
+[channels.console]
+enabled = true
+
+[channels.web]
+enabled = true
+host = "127.0.0.1"
+port = 8765
+token = ""                     # set this if the dashboard is reachable by anyone but you
+
+[channels.telegram]
+enabled = false
+token_env = "TELEGRAM_BOT_TOKEN"
+chat_id_env = "TELEGRAM_CHAT_ID"

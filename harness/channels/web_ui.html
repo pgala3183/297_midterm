@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pilot Light · always-on agent harness</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #1d2330; --muted: #677085; --line: #e3e6ec;
+    --accent: #e8590c; --accent-soft: #fff1e8;
+    --ok: #2b8a3e; --ok-soft: #e6f4ea; --warn: #b26a00; --warn-soft: #fff4dc;
+    --bad: #c92a2a; --bad-soft: #fdecec; --info: #1c64c4; --info-soft: #e7f0fc;
+    --me: #1d2330; --me-ink: #ffffff; --bot: #eef1f5;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --panel: #1a1e26; --ink: #e6e9ef; --muted: #8d95a7; --line: #2a303b;
+      --accent: #ff8a3d; --accent-soft: #2e2118;
+      --ok: #5cc27a; --ok-soft: #17291d; --warn: #f0b44c; --warn-soft: #2d2513;
+      --bad: #ff6b6b; --bad-soft: #321a1a; --info: #6aa8ff; --info-soft: #172338;
+      --me: #e6e9ef; --me-ink: #12151b; --bot: #232833;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 2; flex-wrap: wrap; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 16px; }
+  .flame { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+  .flame.dead { background: var(--muted); box-shadow: none; }
+  .flame.alive { animation: glow 2s ease-in-out infinite; }
+  @keyframes glow { 50% { box-shadow: 0 0 0 7px var(--accent-soft); } }
+  .sub { color: var(--muted); font-size: 13px; }
+  .pills { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+  .pill { border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+  .pill b { color: var(--ink); font-weight: 600; }
+  main { display: grid; grid-template-columns: minmax(320px, 1.1fr) 1fr 1fr; gap: 16px; padding: 16px 20px; height: calc(100vh - 58px); }
+  .col { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  section > h2 { margin: 0; padding: 10px 14px 2px; font-size: 13px; letter-spacing: .02em; display: flex; align-items: baseline; gap: 8px; }
+  section > h2 .n { color: var(--accent); font-variant-numeric: tabular-nums; }
+  section > h2 .count { margin-left: auto; color: var(--muted); font-weight: 500; }
+  section > p.what { margin: 0; padding: 0 14px 8px; color: var(--muted); font-size: 12.5px; border-bottom: 1px solid var(--line); }
+  .list { overflow-y: auto; padding: 6px 8px 10px; flex: 1; min-height: 0; }
+  .row { padding: 7px 8px; border-radius: 7px; display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; align-items: start; }
+  .row + .row { border-top: 1px solid var(--line); border-radius: 0; }
+  .row .id { font: 12px var(--mono); color: var(--muted); padding-top: 1px; }
+  .row .body { min-width: 0; overflow-wrap: anywhere; }
+  .row .meta { grid-column: 2 / 4; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+  .fresh { animation: flash 2.2s ease-out; }
+  @keyframes flash { from { background: var(--accent-soft); } to { background: transparent; } }
+  .chip { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--bot); color: var(--muted); white-space: nowrap; }
+  .chip.pending, .chip.ask, .chip.approval { background: var(--warn-soft); color: var(--warn); }
+  .chip.processing { background: var(--info-soft); color: var(--info); animation: pulse 1.2s infinite; }
+  .chip.done, .chip.sent, .chip.allow, .chip.allowed, .chip.approved, .chip.fired { background: var(--ok-soft); color: var(--ok); }
+  .chip.failed, .chip.deny, .chip.denied, .chip.expired, .chip.cancelled { background: var(--bad-soft); color: var(--bad); }
+  .chip.background, .chip.timer { background: var(--accent-soft); color: var(--accent); }
+  @keyframes pulse { 50% { opacity: .55; } }
+  /* conversation */
+  #chat { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+  .msg { max-width: 86%; padding: 8px 11px; border-radius: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg.me { align-self: flex-end; background: var(--me); color: var(--me-ink); border-bottom-right-radius: 4px; }
+  .msg.bot { align-self: flex-start; background: var(--bot); border-bottom-left-radius: 4px; }
+  .msg.sys { align-self: center; background: transparent; color: var(--muted); font-size: 12.5px; text-align: center; padding: 2px 8px; }
+  .msg.appr { align-self: flex-start; background: var(--warn-soft); border: 1px solid var(--warn); }
+  .msg .tag { display: block; font-size: 11px; opacity: .65; margin-bottom: 2px; white-space: normal; }
+  .btns { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  button { font: inherit; font-size: 12.5px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 4px 10px; border-radius: 7px; cursor: pointer; }
+  button:hover { border-color: var(--ink); }
+  button.yes { background: var(--ok); color: #fff; border-color: var(--ok); }
+  button.no { color: var(--bad); border-color: var(--bad); }
+  button.small { padding: 1px 7px; font-size: 11.5px; }
+  form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); }
+  form input { flex: 1; font: inherit; padding: 8px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+  form button { background: var(--accent); color: #fff; border-color: var(--accent); padding: 8px 14px; }
+  .samples { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 10px; }
+  .samples button { font-size: 12px; color: var(--muted); }
+  /* memory */
+  .tabs { display: flex; gap: 4px; padding: 8px 12px 0; flex-wrap: wrap; }
+  .tabs button.on { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+  pre { margin: 0; font: 12.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .rules { font: 12px var(--mono); color: var(--muted); padding: 6px 12px 10px; border-top: 1px solid var(--line); max-height: 45%; overflow-y: auto; }
+  .rules summary { font: 12.5px system-ui, sans-serif; cursor: pointer; color: var(--muted); }
+  .rules b { font-family: system-ui, sans-serif; color: var(--ink); }
+  .empty { color: var(--muted); padding: 10px; font-size: 13px; }
+  .count-down { font: 12px var(--mono); color: var(--accent); white-space: nowrap; }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; height: auto; } section { min-height: 320px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><span id="flame" class="flame"></span><span id="title">Pilot Light</span></div>
+  <span class="sub">an always-on agent harness: inbox · timers · memory · permissions · outbox</span>
+  <div class="pills" id="pills"></div>
+</header>
+<main>
+  <div class="col">
+    <section style="flex: 1 1 auto">
+      <h2>Conversation <span class="count" id="chat-count"></span></h2>
+      <p class="what">Everything said, on every channel. What you type here lands in the inbox like any other message.</p>
+      <div class="list" id="chat-wrap"><div id="chat"></div></div>
+      <div class="samples" id="samples"></div>
+      <form id="say"><input id="text" autocomplete="off" placeholder="Message the agent, or /approve 3, /status, /new ..."><button>Send</button></form>
+    </section>
+  </div>
+  <div class="col">
+    <section><h2><span class="n">1</span> Inbox <span class="count" id="inbox-count"></span></h2>
+      <p class="what">Durable queue of everything that can wake the agent. Chat lane runs in order; background lane runs timers in parallel.</p>
+      <div class="list" id="inbox"></div></section>
+    <section><h2><span class="n">5</span> Outbox <span class="count" id="outbox-count"></span></h2>
+      <p class="what">Everything the agent says. Channels deliver rows addressed to them and mark them sent.</p>
+      <div class="list" id="outbox"></div></section>
+  </div>
+  <div class="col">
+    <section style="flex: .8"><h2><span class="n">2</span> Timers <span class="count" id="timers-count"></span></h2>
+      <p class="what">Wake-ups the agent set for itself. The scheduler turns each due timer into an inbox event.</p>
+      <div class="list" id="timers"></div></section>
+    <section style="flex: 1.2"><h2><span class="n">4</span> Permissions <span class="count" id="perm-count"></span></h2>
+      <p class="what">Every tool call passes the gate: allow, deny, or ask a person. All decisions are audited.</p>
+      <div class="list" id="perms"></div>
+      <details class="rules"><summary>Policy rules: deny, then "always" approvals, then ask, then allow</summary><div id="rules"></div></details></section>
+    <section><h2><span class="n">3</span> Memory <span class="count" id="mem-count"></span></h2>
+      <p class="what">Markdown files in the agent's workspace. Index and instructions are loaded every turn.</p>
+      <div class="tabs" id="memtabs"></div>
+      <div class="list"><pre id="memview"></pre></div></section>
+  </div>
+</main>
+<script>
+const qs = new URLSearchParams(location.search);
+const TOKEN = qs.get("token") || "";
+const H = TOKEN ? { "X-Harness-Token": TOKEN } : {};
+const SAMPLES = ["hi", "remember that I prefer tea over coffee", "remind me in 15 seconds to stretch",
+  "every day at 09:00 send me a briefing", "run python --version", "run python -c \"print('hello from the agent')\"",
+  "run rm -rf notes", "what do you remember about me?", "/status"];
+const HUMAN = new Set(["console", "web", "telegram", "cli"]);
+let state = null, fetchedAt = 0, memTab = "index", seen = {}, firstLoad = true, noteCache = {};
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const local = utc => { if (!utc) return ""; const d = new Date(utc.replace(" ", "T") + "Z"); return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }); };
+const short = (s, n = 140) => { s = String(s ?? "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
+const chip = (s, cls) => `<span class="chip ${esc(cls || s)}">${esc(s)}</span>`;
+const human = secs => { const a = Math.abs(secs), s = Math.floor(a % 60), m = Math.floor(a / 60) % 60, h = Math.floor(a / 3600);
+  const t = h ? `${h}h ${m}m` : m ? `${m}m ${String(s).padStart(2, "0")}s` : `${s}s`; return secs >= 0 ? `in ${t}` : `${t} ago`; };
+function freshClass(kind, id) { const k = kind + id; if (seen[k] || firstLoad) { seen[k] = 1; return ""; } seen[k] = 1; return "fresh"; }
+
+async function api(path, body) {
+  const opts = body ? { method: "POST", headers: { ...H, "Content-Type": "application/json" }, body: JSON.stringify(body) } : { headers: H };
+  const r = await fetch(path + (TOKEN && !body ? `?token=${encodeURIComponent(TOKEN)}` : ""), opts);
+  return r.json();
+}
+async function say(text) { if (!text.trim()) return; await api("/api/say", { text }); tick(); }
+async function decide(id, approve, always) { await api("/api/approve", { id, approve, always }); tick(); }
+async function cancelTimer(id) { await api("/api/timers/cancel", { id }); tick(); }
+
+function renderPills(s) {
+  const st = s.status || {}, alive = st.heartbeat_age != null && st.heartbeat_age < 5;
+  document.getElementById("flame").className = "flame " + (alive ? "alive" : "dead");
+  document.getElementById("title").textContent = `${s.name} · Pilot Light`;
+  const pending = s.approvals.filter(a => a.status === "pending").length;
+  document.getElementById("pills").innerHTML = [
+    `brain <b>${esc(st.brain || "?")}</b>`,
+    `daemon <b>${alive ? "alive" : "down"}</b>`,
+    `chat lane <b>${st.chat_busy ? "busy" : "idle"}</b>`,
+    `background <b>${st.background_running ?? 0}/${st.max_background ?? "?"}</b>`,
+    `approvals waiting <b>${pending}</b>`,
+  ].map(p => `<span class="pill">${p}</span>`).join("");
+}
+
+function renderChat(s) {
+  // Order by time at one-second resolution, then keep each reply right after the
+  // inbox event it answers (outbox rows carry event_id).
+  const items = [], evTime = Object.fromEntries(s.events.map(e => [e.id, e.created_at]));
+  for (const e of s.events) {
+    const k = [e.created_at, e.id, 0, 0];
+    if (HUMAN.has(e.source)) items.push({ k, html: `<div class="msg me ${freshClass("ce", e.id)}"><span class="tag">you · ${esc(e.source)} · ${local(e.created_at)}</span>${esc(e.text)}</div>` });
+    else if (e.source === "timer") items.push({ k, html: `<div class="msg sys ${freshClass("ce", e.id)}">timer fired → inbox #${e.id}: ${esc(short(e.text, 90))}</div>` });
+  }
+  for (const m of s.outbox) {
+    let html;
+    if (m.kind === "approval") {
+      const aid = JSON.parse(m.meta || "{}").approval_id, a = s.approvals.find(x => x.id === aid);
+      const open = a && a.status === "pending";
+      html = `<div class="msg appr ${freshClass("co", m.id)}"><span class="tag">permission gate · ${local(m.created_at)}</span>${esc(m.text.split("\n")[0])}` +
+        (open ? `<div class="btns"><button class="yes" onclick="decide(${aid},true,false)">Approve</button><button onclick="decide(${aid},true,true)">Always</button><button class="no" onclick="decide(${aid},false,false)">Deny</button></div>`
+              : `<div class="btns">${chip(a ? a.status : "?")}${a && a.decided_by ? ` <span class="sub">by ${esc(a.decided_by)}</span>` : ""}</div>`) + `</div>`;
+    } else if (m.kind === "system") {
+      html = `<div class="msg sys ${freshClass("co", m.id)}">${esc(m.text)}</div>`;
+    } else {
+      html = `<div class="msg bot ${freshClass("co", m.id)}"><span class="tag">${esc(s.name)} → ${esc(m.channel)}${m.in_chat ? "" : " · from background"} · ${local(m.created_at)}</span>${esc(m.text)}</div>`;
+    }
+    const k = m.event_id && evTime[m.event_id] ? [evTime[m.event_id], m.event_id, 1, m.id] : [m.created_at, 1e12, 1, m.id];
+    items.push({ k, html });
+  }
+  const cmp = (a, b) => { for (let i = 0; i < 4; i++) { if (a.k[i] < b.k[i]) return -1; if (a.k[i] > b.k[i]) return 1; } return 0; };
+  items.sort(cmp);
+  const wrap = document.getElementById("chat-wrap"), atBottom = wrap.scrollHeight - wrap.scrollTop - wrap.clientHeight < 60;
+  const html = items.map(i => i.html).join("") || `<div class="empty">Nothing yet. Say hi, or try one of the examples below.</div>`;
+  const chat = document.getElementById("chat");
+  if (chat.dataset.sig !== String(items.length) + (items.at(-1)?.html.length || 0) + s.approvals.map(a => a.status).join()) {
+    chat.innerHTML = html; chat.dataset.sig = String(items.length) + (items.at(-1)?.html.length || 0) + s.approvals.map(a => a.status).join();
+    if (atBottom || firstLoad) wrap.scrollTop = wrap.scrollHeight;
+  }
+  document.getElementById("chat-count").textContent = `${items.length} items`;
+}
+
+function renderInbox(s) {
+  const el = document.getElementById("inbox");
+  el.innerHTML = s.events.map(e => `<div class="row ${freshClass("e", e.id)}"><span class="id">#${e.id}</span>
+    <span class="body">${chip(e.source, HUMAN.has(e.source) ? "" : "timer")} ${chip(e.lane)} ${esc(short(e.text, 110))}</span>${chip(e.status)}
+    <span class="meta">${local(e.created_at)}${e.reply ? " · reply: " + esc(short(e.reply, 120)) : ""}${e.error ? " · error: " + esc(short(e.error, 120)) : ""}</span></div>`).join("") || `<div class="empty">Inbox is empty.</div>`;
+  const pend = s.events.filter(e => e.status === "pending").length, proc = s.events.filter(e => e.status === "processing").length;
+  document.getElementById("inbox-count").textContent = `${pend} pending · ${proc} processing`;
+}
+
+function renderOutbox(s) {
+  const el = document.getElementById("outbox");
+  el.innerHTML = s.outbox.map(m => `<div class="row ${freshClass("o", m.id)}"><span class="id">#${m.id}</span>
+    <span class="body">${chip(m.channel, "")} ${m.kind !== "message" ? chip(m.kind) : ""} ${esc(short(m.text, 120))}</span>${chip(m.status)}
+    <span class="meta">${local(m.created_at)}${m.event_id ? ` · for inbox #${m.event_id}` : ""}${m.in_chat ? "" : " · sent from background"}</span></div>`).join("") || `<div class="empty">Nothing sent yet.</div>`;
+  document.getElementById("outbox-count").textContent = `${s.outbox.filter(m => m.status === "pending").length} pending`;
+}
+
+function renderTimers(s) {
+  const el = document.getElementById("timers"), drift = (Date.now() - fetchedAt) / 1000;
+  el.innerHTML = s.timers.map(t => `<div class="row ${freshClass("t", t.id)}"><span class="id">#${t.id}</span>
+    <span class="body">${t.cron ? chip("cron " + t.cron, "timer") : chip("once", "")} ${esc(short(t.prompt, 100))}</span>
+    <span>${t.status === "pending" ? `<span class="count-down" data-due="${t.due_in}">${human(t.due_in - drift)}</span>` : chip(t.status)}</span>
+    <span class="meta">by ${esc(t.created_by)} · fired ${t.fire_count}× ${t.status === "pending" ? `<button class="small" onclick="cancelTimer(${t.id})">cancel</button>` : ""}</span></div>`).join("") || `<div class="empty">No timers. Ask: "remind me in 15 seconds to stretch".</div>`;
+  document.getElementById("timers-count").textContent = `${s.timers.filter(t => t.status === "pending").length} pending`;
+}
+
+function renderPerms(s) {
+  const el = document.getElementById("perms");
+  const pend = s.approvals.filter(a => a.status === "pending");
+  const ap = pend.map(a => `<div class="row fresh"><span class="id">#${a.id}</span><span class="body"><b>Waiting for you:</b> ${esc(a.summary)}
+      <div class="btns"><button class="yes" onclick="decide(${a.id},true,false)">Approve</button><button onclick="decide(${a.id},true,true)">Always</button><button class="no" onclick="decide(${a.id},false,false)">Deny</button></div></span>${chip("ask")}</div>`).join("");
+  const au = s.audit.map(a => `<div class="row ${freshClass("a", a.id)}"><span class="id">${local(a.ts)}</span>
+    <span class="body">${esc(short(a.summary, 110))}</span><span>${chip(a.verdict)} → ${chip(a.outcome)}</span>
+    <span class="meta">${esc(short(a.reason, 140))}</span></div>`).join("");
+  el.innerHTML = ap + (au || `<div class="empty">No tool calls yet.</div>`);
+  document.getElementById("perm-count").textContent = `${pend.length} waiting · ${s.audit.length} audited`;
+  const r = s.rules;
+  document.getElementById("rules").innerHTML = `<b>deny</b> ${esc(r.deny.join("  "))}<br><b>ask</b> ${esc(r.ask.join("  "))}<br><b>allow</b> ${esc(r.allow.join("  "))}` +
+    (r.runtime.length ? `<br><b>always (from approvals)</b> ${esc(r.runtime.join("  "))}` : "") + `<br><b>no match</b> ${esc(r.default)}`;
+}
+
+async function renderMemory(s) {
+  const m = s.memory, tabs = ["index", "instructions", ...m.notes];
+  if (!tabs.includes(memTab)) memTab = "index";
+  document.getElementById("memtabs").innerHTML = tabs.map(t => `<button class="small ${t === memTab ? "on" : ""}" onclick="memTab='${esc(t)}';tick()">${t === "index" || t === "instructions" ? t + ".md" : "notes/" + esc(t)}</button>`).join("");
+  document.getElementById("mem-count").textContent = `${m.stats.notes} notes · index ${m.stats.index_chars} chars`;
+  let text = memTab === "index" ? m.index : memTab === "instructions" ? m.instructions : null;
+  if (text === null) { const r = await api(`/api/memory/${encodeURIComponent(memTab)}`); text = r.text ?? "(missing)"; }
+  const view = document.getElementById("memview");
+  if (view.textContent !== text) view.textContent = text;
+}
+
+async function tick() {
+  try { state = await api("/api/state"); fetchedAt = Date.now(); }
+  catch (e) { document.getElementById("flame").className = "flame dead"; return; }
+  renderPills(state); renderChat(state); renderInbox(state); renderOutbox(state); renderTimers(state); renderPerms(state); await renderMemory(state);
+  firstLoad = false;
+}
+setInterval(tick, 1000);
+setInterval(() => { if (!state) return; const drift = (Date.now() - fetchedAt) / 1000;
+  document.querySelectorAll(".count-down").forEach(el => el.textContent = human(parseFloat(el.dataset.due) - drift)); }, 250);
+document.getElementById("say").addEventListener("submit", e => { e.preventDefault(); const i = document.getElementById("text"); say(i.value); i.value = ""; });
+document.getElementById("samples").innerHTML = SAMPLES.map(s => `<button type="button">${esc(s)}</button>`).join("");
+document.querySelectorAll("#samples button").forEach((b, i) => b.onclick = () => say(SAMPLES[i]));
+tick();
+</script>
+</body>
+</html>

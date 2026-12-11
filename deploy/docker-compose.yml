@@ -1,0 +1,18 @@
+services:
+  harness:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8765:8765"   # dashboard on the host's localhost only
+    env_file:
+      - path: ../.env           # ANTHROPIC_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID ...
+        required: false
+    volumes:
+      - harness-data:/app/data
+      - harness-workspace:/app/workspace
+
+volumes:
+  harness-data:
+  harness-workspace:
