@@ -257,7 +257,11 @@ async function renderMemory(s) {
 
 async function tick() {
   try { state = await api("/api/state"); fetchedAt = Date.now(); }
-  catch (e) { document.getElementById("flame").className = "flame dead"; return; }
+  catch (e) {
+    document.getElementById("flame").className = "flame dead";
+    document.getElementById("pills").innerHTML = `<span class="pill">daemon <b>unreachable</b> · retrying every second</span>`;
+    return;
+  }
   renderPills(state); renderChat(state); renderInbox(state); renderOutbox(state); renderTimers(state); renderPerms(state); await renderMemory(state);
   firstLoad = false;
 }

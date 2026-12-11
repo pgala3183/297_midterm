@@ -108,6 +108,10 @@ python scripts/demo.py
 
 This is a guided tour of all five pieces, with the dashboard live at http://127.0.0.1:8765. It covers a reminder that makes the agent message you first, an approval, a policy denial, a schedule with a fast-forwarded clock, a simulated crash and recovery, and a dream. Every step checks its own result, so a finished demo means each piece worked. Use `--fast` to skip the pauses.
 
+### The video
+
+[`video/pilot_light_demo.mp4`](video/pilot_light_demo.mp4) is a 4½-minute narrated walkthrough, with captions in `video/pilot_light_demo.srt`. It shows the five pieces, then the live dashboard: memory, a reminder that fires on its own, allow, ask and deny, a schedule, and the daemon being killed and restarted. `python video/make_video.py` records it again from scratch. It drives the real daemon and dashboard in headless Edge and uses offline Windows voices.
+
 ## Plugging in a real agent
 
 The **brain** is the only part that knows about an SDK. Pick one in `harness.toml` (`[agent] brain = ...`) or per run with `python -m harness run --brain ...`.
@@ -194,6 +198,7 @@ harness/
   brains/        scripted · claude_sdk · claude_cli · command
   channels/      console · web (+ web_ui.html dashboard) · telegram
 scripts/demo.py  narrated, self-checking tour
+video/           the narrated demo video, and make_video.py that records it
 tests/           unittest/pytest suite + fake_agent.py
 docs/            ARCHITECTURE.md · DEPLOY.md · VIDEO_SCRIPT.md
 deploy/          systemd unit · Dockerfile · compose · Windows task

@@ -1,0 +1,11 @@
+0:00 Intro
+0:26 The five pieces
+1:36 The live dashboard
+2:10 Memory
+2:20 Timers
+2:34 Permissions
+2:50 The agent speaks first
+3:00 Approvals
+3:33 Crash and restart
+4:03 Any agent SDK
+4:23 Wrap-up

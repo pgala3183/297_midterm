@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pilot Light · slides</title>
+<style>
+  :root { --bg: #12151b; --panel: #1a1e26; --ink: #e6e9ef; --muted: #8d95a7; --line: #2a303b; --accent: #ff8a3d; --accent-soft: #2e2118; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: system-ui, "Segoe UI", sans-serif; }
+  .slide { position: absolute; inset: 0 0 88px 0; display: none; align-items: center; justify-content: center; flex-direction: column; }
+  .slide.on { display: flex; animation: in .6s ease; }
+  @keyframes in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .flame { width: 26px; height: 26px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 10px var(--accent-soft); animation: glow 2s ease-in-out infinite; }
+  @keyframes glow { 50% { box-shadow: 0 0 0 18px var(--accent-soft); } }
+  h1 { font-size: 84px; margin: 34px 0 6px; letter-spacing: -.02em; }
+  .tag { font-size: 30px; color: var(--muted); }
+  .five { margin-top: 38px; font-size: 22px; color: var(--muted); letter-spacing: .04em; }
+  .five b { color: var(--accent); font-weight: 600; }
+  /* pieces diagram */
+  .grid { display: grid; grid-template-columns: 300px 420px 300px; grid-template-rows: auto auto auto; gap: 26px 40px; align-items: center; }
+  .card { background: var(--panel); border: 2px solid var(--line); border-radius: 14px; padding: 18px 20px; transition: all .45s ease; }
+  .card h3 { margin: 0 0 6px; font-size: 25px; display: flex; gap: 10px; align-items: baseline; }
+  .card h3 .n { color: var(--accent); }
+  .card p { margin: 0; color: var(--muted); font-size: 17px; line-height: 1.4; }
+  .people { grid-column: 1 / 4; text-align: center; justify-self: center; width: 620px; }
+  .brain { text-align: center; border-style: dashed; }
+  .brain p { font-size: 16px; }
+  .arrow { color: var(--muted); font-size: 15px; text-align: center; }
+  .grid.focus .card { opacity: .3; }
+  .grid.focus .card.hl { opacity: 1; border-color: var(--accent); box-shadow: 0 0 0 6px var(--accent-soft); transform: scale(1.04); }
+  .heading { font-size: 30px; margin-bottom: 30px; color: var(--muted); }
+  .code { font: 26px/1.6 ui-monospace, Consolas, monospace; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 30px; margin: 0 0 34px; }
+  .code .k { color: var(--accent); } .code .s { color: #9ad18b; } .code .c { color: var(--muted); }
+  .brains { display: grid; grid-template-columns: repeat(4, 255px); gap: 18px; }
+  .brains .card h3 { font: 600 22px ui-monospace, Consolas, monospace; color: var(--accent); }
+  .brains code { font: 15px ui-monospace, Consolas, monospace; color: var(--ink); }
+  .outro h2 { font-size: 64px; margin: 30px 0 10px; }
+  .outro .url { font: 30px ui-monospace, Consolas, monospace; color: var(--accent); margin-top: 26px; }
+  .outro .cmd { font: 22px ui-monospace, Consolas, monospace; color: var(--muted); margin-top: 16px; background: var(--panel); border: 1px solid var(--line); padding: 10px 18px; border-radius: 10px; }
+</style>
+</head>
+<body>
+  <div class="slide" id="title">
+    <div class="flame"></div>
+    <h1>Pilot Light</h1>
+    <div class="tag">a minimal always-on agent harness</div>
+    <div class="five"><b>inbox</b> · <b>timers</b> · <b>memory</b> · <b>permissions</b> · <b>outbox</b> &nbsp;around any coding-agent SDK</div>
+  </div>
+
+  <div class="slide" id="pieces">
+    <div class="heading">The agent works in turns. The harness stays awake.</div>
+    <div class="grid" id="grid">
+      <div class="card people" id="c-people"><h3 style="justify-content:center">People</h3><p>terminal · web dashboard · Telegram · scripts</p></div>
+      <div class="card" id="c-inbox"><h3><span class="n">1</span>Inbox</h3><p>One durable queue for everything that can wake the agent.</p></div>
+      <div class="card brain" id="c-brain"><h3 style="justify-content:center">Worker → Brain</h3><p>wakes the agent for one turn<br>Claude Agent SDK · Claude Code CLI · any agent CLI · scripted demo</p></div>
+      <div class="card" id="c-outbox"><h3><span class="n">5</span>Outbox</h3><p>Everything the agent says. Channels deliver it.</p></div>
+      <div class="card" id="c-timers"><h3><span class="n">2</span>Timers</h3><p>Wake-ups the agent sets for itself, fired into the inbox.</p></div>
+      <div class="card" id="c-memory"><h3><span class="n">3</span>Memory</h3><p>Markdown files; the index is in every prompt.</p></div>
+      <div class="card" id="c-perms"><h3><span class="n">4</span>Permissions</h3><p>Allow, deny, or ask a person. Every decision audited.</p></div>
+    </div>
+  </div>
+
+  <div class="slide" id="brains">
+    <div class="heading">The agent is a plug-in: one line in harness.toml</div>
+    <pre class="code"><span class="k">[agent]</span>
+brain = <span class="s">"claude-sdk"</span>   <span class="c"># or "claude-cli", "command", "scripted"</span></pre>
+    <div class="brains">
+      <div class="card"><h3>claude-sdk</h3><p>Claude Agent SDK. Harness tools over in-process MCP; tool approvals through <code>can_use_tool</code>.</p></div>
+      <div class="card"><h3>claude-cli</h3><p>Claude Code as <code>claude -p</code>, with <code>--mcp-config</code> and <code>--permission-prompt-tool</code>.</p></div>
+      <div class="card"><h3>command</h3><p>Any agent CLI (Gemini, Codex, ...). Tools via <code>python -m harness tool</code> or MCP.</p></div>
+      <div class="card"><h3>scripted</h3><p>No model at all. Deterministic, offline: the brain used in this video.</p></div>
+    </div>
+  </div>
+
+  <div class="slide outro" id="outro">
+    <div class="flame"></div>
+    <h2>Five pieces. Any SDK. Always on.</h2>
+    <div class="tag">inbox · timers · memory · permissions · outbox</div>
+    <div class="url">github.com/pgala3183/297_midterm</div>
+    <div class="cmd">python -m harness run</div>
+  </div>
+
+<script>
+  function show(id) {
+    document.querySelectorAll(".slide").forEach(s => s.classList.toggle("on", s.id === id));
+    highlight(null);
+  }
+  function highlight(id) {
+    const grid = document.getElementById("grid");
+    grid.classList.toggle("focus", !!id);
+    document.querySelectorAll(".card").forEach(c => c.classList.toggle("hl", c.id === id));
+  }
+  show(location.hash.slice(1) || "title");
+</script>
+</body>
+</html>
